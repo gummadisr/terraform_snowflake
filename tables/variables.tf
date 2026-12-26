@@ -8,3 +8,9 @@ variable "schema_name" {
   type        = string
   default     = "PUBLIC"
 }
+
+variable "schema_name_dev" {
+  description = "Snowflake dev schema name"
+  type        = string
+  default     = "PUBLIC"
+}
