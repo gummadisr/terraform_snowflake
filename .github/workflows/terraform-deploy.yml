@@ -64,26 +64,31 @@ jobs:
           )
 
           if [ -n "$RUN_ID" ]; then
-
             echo "Restoring users state from run $RUN_ID"
+
+            RESTORE_DIR=$(mktemp -d)
 
             gh run download "$RUN_ID" \
               --repo "$GH_REPO" \
               --name terraform-users-state \
-              --dir .
+              --dir "$RESTORE_DIR"
 
-            test -s terraform.tfstate || {
-              echo "::error::Restored users state is missing"
+            test -s "$RESTORE_DIR/terraform.tfstate" || {
+              echo "::error::Downloaded users state is missing"
               exit 1
             }
 
+            jq -e '.version and (.resources | type == "array")' \
+              "$RESTORE_DIR/terraform.tfstate" > /dev/null
+
+            cp "$RESTORE_DIR/terraform.tfstate" ./terraform.tfstate
+
+            rm -rf "$RESTORE_DIR"
+
             echo "Users state restored successfully."
-
           else
-
             echo "No previous users state found."
-            echo "Terraform will use import blocks if configured."
-
+            echo "Existing resources must be imported before deployment."
           fi
 
       - name: Terraform Format Check
@@ -108,7 +113,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: terraform-users-state
+          name: terraform-users-state-${{ github.run_id }}-${{ github.run_attempt }}
           path: users/terraform.tfstate
           retention-days: 7
           if-no-files-found: warn
@@ -159,26 +164,31 @@ jobs:
           )
 
           if [ -n "$RUN_ID" ]; then
-
             echo "Restoring database state from run $RUN_ID"
+
+            RESTORE_DIR=$(mktemp -d)
 
             gh run download "$RUN_ID" \
               --repo "$GH_REPO" \
               --name terraform-database-state \
-              --dir .
+              --dir "$RESTORE_DIR"
 
-            test -s terraform.tfstate || {
-              echo "::error::Restored database state is missing"
+            test -s "$RESTORE_DIR/terraform.tfstate" || {
+              echo "::error::Downloaded database state is missing"
               exit 1
             }
 
+            jq -e '.version and (.resources | type == "array")' \
+              "$RESTORE_DIR/terraform.tfstate" > /dev/null
+
+            cp "$RESTORE_DIR/terraform.tfstate" ./terraform.tfstate
+
+            rm -rf "$RESTORE_DIR"
+
             echo "Database state restored successfully."
-
           else
-
             echo "No previous database state found."
-            echo "Terraform will use import blocks if configured."
-
+            echo "Existing resources must be imported before deployment."
           fi
 
       - name: Terraform Format Check
@@ -203,7 +213,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: terraform-database-state
+          name: terraform-database-state-${{ github.run_id }}-${{ github.run_attempt }}
           path: database/terraform.tfstate
           retention-days: 7
           if-no-files-found: warn
