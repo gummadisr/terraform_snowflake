@@ -9,3 +9,14 @@ resource "snowflake_user" "test_user" {
   disabled = false
 }
 
+# Second user
+resource "snowflake_user" "test_user_2" {
+  name         = "TEST_USER_2"
+  login_name   = "TEST_USER_2"
+  display_name = "Test User 2"
+
+  password             = var.initial_password_2
+  must_change_password = true
+
+  disabled = false
+}
