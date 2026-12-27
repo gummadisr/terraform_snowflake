@@ -1,16 +1,19 @@
-resource "snowflake_table" "franchise" {
+resource "snowflake_table" "country" {
 
   database = var.database_name
   schema   = var.schema_name
-  name     = "FRANCHISE"
+  name     = "COUNTRY"
 
+  # Table-level comment stored in Snowflake
   comment = jsonencode({
     origin = "sf_sit-is"
     name   = "tasty-bytes-dbt"
+
     version = {
-      major = 1
+      major = 2
       minor = 0
     }
+
     attributes = {
       is_quickstart = 1
       source        = "sql"
@@ -18,23 +21,8 @@ resource "snowflake_table" "franchise" {
   })
 
   column {
-    name = "FRANCHISE_ID"
-    type = "NUMBER(38,0)"
-  }
-
-  column {
-    name = "FIRST_NAME"
-    type = "VARCHAR(16777216)"
-  }
-
-  column {
-    name = "LAST_NAME"
-    type = "VARCHAR(16777216)"
-  }
-
-  column {
-    name = "CITY"
-    type = "VARCHAR(16777216)"
+    name = "COUNTRY_ID"
+    type = "NUMBER(18,0)"
   }
 
   column {
@@ -43,12 +31,29 @@ resource "snowflake_table" "franchise" {
   }
 
   column {
-    name = "E_MAIL"
+    name = "ISO_CURRENCY"
+    type = "VARCHAR(3)"
+  }
+
+  column {
+    name = "ISO_COUNTRY"
+    type = "VARCHAR(2)"
+  }
+
+  column {
+    name = "CITY_ID"
+    type = "NUMBER(19,0)"
+  }
+
+  column {
+    name = "CITY"
     type = "VARCHAR(16777216)"
   }
 
   column {
-    name = "PHONE_NUMBER"
+    name = "CITY_POPULATION"
     type = "VARCHAR(16777216)"
   }
 }
+
+
