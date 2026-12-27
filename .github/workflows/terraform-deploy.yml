@@ -51,40 +51,40 @@ jobs:
 
           echo "Searching for previous users state..."
 
-          ARTIFACT_ID=$(
+          RUN_ID=$(
             gh api --paginate \
               "repos/$GH_REPO/actions/artifacts?name=terraform-users-state&per_page=100" \
               --jq '.artifacts[] |
                 select(.expired == false) |
-                [.created_at, .id, .workflow_run.id] |
+                [.created_at, .workflow_run.id] |
                 @tsv' |
             sort -r |
             awk -v current="$CURRENT_RUN" \
-              '$3 != current {print $2; exit}'
+              '$2 != current {print $2; exit}'
           )
 
-          if [ -z "$ARTIFACT_ID" ]; then
-            echo "::error::No previous users state artifact found."
-            echo "Bootstrap or import existing state before deploying."
-            exit 1
+          if [ -n "$RUN_ID" ]; then
+
+            echo "Restoring users state from run $RUN_ID"
+
+            gh run download "$RUN_ID" \
+              --repo "$GH_REPO" \
+              --name terraform-users-state \
+              --dir .
+
+            test -s terraform.tfstate || {
+              echo "::error::Restored users state is missing"
+              exit 1
+            }
+
+            echo "Users state restored successfully."
+
+          else
+
+            echo "No previous users state found."
+            echo "Terraform will use import blocks if configured."
+
           fi
-
-          echo "Restoring artifact ID: $ARTIFACT_ID"
-
-          gh api \
-            "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" \
-            > state.zip
-
-          unzip -o state.zip
-
-          test -s terraform.tfstate || {
-            echo "::error::Users state file is missing"
-            exit 1
-          }
-
-          rm -f state.zip
-
-          echo "Users state restored successfully."
 
       - name: Terraform Format Check
         run: terraform fmt -check -recursive
@@ -95,7 +95,7 @@ jobs:
       - name: Terraform Validate
         run: terraform validate
 
-      - name: Verify Users Terraform State
+      - name: Verify Users State
         run: terraform state list
 
       - name: Terraform Plan
@@ -146,40 +146,40 @@ jobs:
 
           echo "Searching for previous database state..."
 
-          ARTIFACT_ID=$(
+          RUN_ID=$(
             gh api --paginate \
               "repos/$GH_REPO/actions/artifacts?name=terraform-database-state&per_page=100" \
               --jq '.artifacts[] |
                 select(.expired == false) |
-                [.created_at, .id, .workflow_run.id] |
+                [.created_at, .workflow_run.id] |
                 @tsv' |
             sort -r |
             awk -v current="$CURRENT_RUN" \
-              '$3 != current {print $2; exit}'
+              '$2 != current {print $2; exit}'
           )
 
-          if [ -z "$ARTIFACT_ID" ]; then
-            echo "::error::No previous database state artifact found."
-            echo "Bootstrap or import existing state before deploying."
-            exit 1
+          if [ -n "$RUN_ID" ]; then
+
+            echo "Restoring database state from run $RUN_ID"
+
+            gh run download "$RUN_ID" \
+              --repo "$GH_REPO" \
+              --name terraform-database-state \
+              --dir .
+
+            test -s terraform.tfstate || {
+              echo "::error::Restored database state is missing"
+              exit 1
+            }
+
+            echo "Database state restored successfully."
+
+          else
+
+            echo "No previous database state found."
+            echo "Terraform will use import blocks if configured."
+
           fi
-
-          echo "Restoring artifact ID: $ARTIFACT_ID"
-
-          gh api \
-            "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" \
-            > state.zip
-
-          unzip -o state.zip
-
-          test -s terraform.tfstate || {
-            echo "::error::Database state file is missing"
-            exit 1
-          }
-
-          rm -f state.zip
-
-          echo "Database state restored successfully."
 
       - name: Terraform Format Check
         run: terraform fmt -check -recursive
@@ -190,7 +190,7 @@ jobs:
       - name: Terraform Validate
         run: terraform validate
 
-      - name: Verify Database Terraform State
+      - name: Verify Database State
         run: terraform state list
 
       - name: Terraform Plan
