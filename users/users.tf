@@ -3,7 +3,8 @@ resource "snowflake_user" "test_user" {
   login_name   = "TEST_USER"
   display_name = "Test User"
 
-  password             = var.initial_password
+  #password             = var.initial_password
+  password             = "YourInitialPassword123!"
   must_change_password = true
 
   disabled = false
