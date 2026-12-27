@@ -1,16 +1,11 @@
 name: Terraform Snowflake Deployment
 
 on:
+  push:
+    branches:
+      - main
+
   workflow_dispatch:
-    inputs:
-      resource_type:
-        description: "Select Snowflake resource to deploy"
-        required: true
-        type: choice
-        default: user
-        options:
-          - user
-          - database
 
 permissions:
   contents: read
@@ -19,16 +14,25 @@ concurrency:
   group: terraform-snowflake
   cancel-in-progress: false
 
+env:
+  TF_IN_AUTOMATION: "true"
+
 jobs:
-  terraform:
-    name: Terraform Plan and Apply
+
+  # ==========================================
+  # JOB 1: DEPLOY SNOWFLAKE USERS
+  # ==========================================
+
+  deploy-users:
+    name: Deploy Snowflake Users
     runs-on: ubuntu-latest
 
-    env:
-      TF_IN_AUTOMATION: "true"
+    defaults:
+      run:
+        working-directory: ./users
 
     steps:
-      - name: Checkout repository
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
       - name: Install Terraform
@@ -36,55 +40,55 @@ jobs:
         with:
           terraform_version: "1.17.3"
 
-      - name: Select Terraform Directory
-        id: directory
-        env:
-          RESOURCE_TYPE: ${{ inputs.resource_type }}
-        run: |
-          case "$RESOURCE_TYPE" in
-            user)
-              DIRECTORY="users"
-              ;;
-            database)
-              DIRECTORY="database"
-              ;;
-            *)
-              echo "Invalid resource type"
-              exit 1
-              ;;
-          esac
-
-          echo "Selected directory: $DIRECTORY"
-          echo "directory=$DIRECTORY" >> "$GITHUB_OUTPUT"
-
-      - name: Verify Working Directory
-        working-directory: ./${{ steps.directory.outputs.directory }}
-        run: |
-          echo "Current directory:"
-          pwd
-
-          echo "Terraform files:"
-          ls -la
-
-          echo "Snowflake resources:"
-          grep -n 'resource "snowflake_' *.tf || true
-
       - name: Terraform Format Check
-        working-directory: ./${{ steps.directory.outputs.directory }}
         run: terraform fmt -check -recursive
 
       - name: Terraform Init
-        working-directory: ./${{ steps.directory.outputs.directory }}
         run: terraform init -input=false
 
       - name: Terraform Validate
-        working-directory: ./${{ steps.directory.outputs.directory }}
         run: terraform validate
 
       - name: Terraform Plan
-        working-directory: ./${{ steps.directory.outputs.directory }}
         run: terraform plan -input=false -out=tfplan
 
       - name: Terraform Apply
-        working-directory: ./${{ steps.directory.outputs.directory }}
+        run: terraform apply -input=false tfplan
+
+  # ==========================================
+  # JOB 2: DEPLOY SNOWFLAKE DATABASE
+  # ==========================================
+
+  deploy-database:
+    name: Deploy Snowflake Database
+    runs-on: ubuntu-latest
+
+    needs: deploy-users
+
+    defaults:
+      run:
+        working-directory: ./database
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "1.17.3"
+
+      - name: Terraform Format Check
+        run: terraform fmt -check -recursive
+
+      - name: Terraform Init
+        run: terraform init -input=false
+
+      - name: Terraform Validate
+        run: terraform validate
+
+      - name: Terraform Plan
+        run: terraform plan -input=false -out=tfplan
+
+      - name: Terraform Apply
         run: terraform apply -input=false tfplan
