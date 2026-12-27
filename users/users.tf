@@ -11,10 +11,10 @@ resource "snowflake_user" "test_user" {
 }
 
 # Second user
-resource "snowflake_user" "test_user_2" {
-  name         = "TEST_USER_2"
-  login_name   = "TEST_USER_2"
-  display_name = "Test User 2"
+resource "snowflake_user" "test_user_3" {
+  name         = "TEST_USER_3"
+  login_name   = "TEST_USER_3"
+  display_name = "Test User 3"
 
   password             = "YourInitialPassword123!"
   must_change_password = true
