@@ -1,11 +1,16 @@
 name: Terraform Snowflake Deployment
 
 on:
-  push:
-    branches:
-      - main
-
   workflow_dispatch:
+    inputs:
+      resource_type:
+        description: "Select Snowflake resource to deploy"
+        required: true
+        type: choice
+        default: user
+        options:
+          - user
+          - database
 
 permissions:
   contents: read
@@ -19,10 +24,6 @@ jobs:
     name: Terraform Plan and Apply
     runs-on: ubuntu-latest
 
-    defaults:
-      run:
-        working-directory: ./users
-
     env:
       TF_IN_AUTOMATION: "true"
 
@@ -35,7 +36,29 @@ jobs:
         with:
           terraform_version: "1.17.3"
 
+      - name: Select Terraform Directory
+        id: directory
+        env:
+          RESOURCE_TYPE: ${{ inputs.resource_type }}
+        run: |
+          case "$RESOURCE_TYPE" in
+            user)
+              DIRECTORY="users"
+              ;;
+            database)
+              DIRECTORY="database"
+              ;;
+            *)
+              echo "Invalid resource type"
+              exit 1
+              ;;
+          esac
+
+          echo "Selected directory: $DIRECTORY"
+          echo "directory=$DIRECTORY" >> "$GITHUB_OUTPUT"
+
       - name: Verify Working Directory
+        working-directory: ./${{ steps.directory.outputs.directory }}
         run: |
           echo "Current directory:"
           pwd
@@ -43,20 +66,25 @@ jobs:
           echo "Terraform files:"
           ls -la
 
-          echo "Snowflake user resources:"
-          grep -n 'resource "snowflake_user"' *.tf || true
+          echo "Snowflake resources:"
+          grep -n 'resource "snowflake_' *.tf || true
 
       - name: Terraform Format Check
+        working-directory: ./${{ steps.directory.outputs.directory }}
         run: terraform fmt -check -recursive
 
       - name: Terraform Init
+        working-directory: ./${{ steps.directory.outputs.directory }}
         run: terraform init -input=false
 
       - name: Terraform Validate
+        working-directory: ./${{ steps.directory.outputs.directory }}
         run: terraform validate
 
       - name: Terraform Plan
+        working-directory: ./${{ steps.directory.outputs.directory }}
         run: terraform plan -input=false -out=tfplan
 
       - name: Terraform Apply
+        working-directory: ./${{ steps.directory.outputs.directory }}
         run: terraform apply -input=false tfplan

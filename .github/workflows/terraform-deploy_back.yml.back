@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+
   workflow_dispatch:
 
 permissions:
@@ -15,16 +16,15 @@ concurrency:
 
 jobs:
   terraform:
-    name: Terraform Plan
+    name: Terraform Plan and Apply
     runs-on: ubuntu-latest
 
+    defaults:
+      run:
+        working-directory: ./users
+
     env:
-      SNOWFLAKE_ORGANIZATION_NAME: ${{ secrets.SNOWFLAKE_ORGANIZATION_NAME }}
-      SNOWFLAKE_ACCOUNT_NAME: ${{ secrets.SNOWFLAKE_ACCOUNT_NAME }}
-      SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
-      SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
-      SNOWFLAKE_ROLE: ${{ secrets.SNOWFLAKE_ROLE }}
-      SNOWFLAKE_AUTHENTICATOR: SNOWFLAKE_JWT
+      TF_IN_AUTOMATION: "true"
 
     steps:
       - name: Checkout repository
@@ -35,6 +35,20 @@ jobs:
         with:
           terraform_version: "1.17.3"
 
+      - name: Verify Working Directory
+        run: |
+          echo "Current directory:"
+          pwd
+
+          echo "Terraform files:"
+          ls -la
+
+          echo "Snowflake user resources:"
+          grep -n 'resource "snowflake_user"' *.tf || true
+
+      - name: Terraform Format Check
+        run: terraform fmt -check -recursive
+
       - name: Terraform Init
         run: terraform init -input=false
 
@@ -42,6 +56,7 @@ jobs:
         run: terraform validate
 
       - name: Terraform Plan
-        run: terraform plan -input=false
+        run: terraform plan -input=false -out=tfplan
+
       - name: Terraform Apply
-        run: terraform apply -auto-approve -input=false
+        run: terraform apply -input=false tfplan
