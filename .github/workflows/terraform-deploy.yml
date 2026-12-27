@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: terraform-snowflake
@@ -40,6 +41,51 @@ jobs:
         with:
           terraform_version: "1.17.3"
 
+      - name: Restore Users Terraform State
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CURRENT_RUN: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+
+          echo "Searching for previous users state..."
+
+          ARTIFACT_ID=$(
+            gh api --paginate \
+              "repos/$GH_REPO/actions/artifacts?name=terraform-users-state&per_page=100" \
+              --jq '.artifacts[] |
+                select(.expired == false) |
+                [.created_at, .id, .workflow_run.id] |
+                @tsv' |
+            sort -r |
+            awk -v current="$CURRENT_RUN" \
+              '$3 != current {print $2; exit}'
+          )
+
+          if [ -z "$ARTIFACT_ID" ]; then
+            echo "::error::No previous users state artifact found."
+            echo "Bootstrap or import existing state before deploying."
+            exit 1
+          fi
+
+          echo "Restoring artifact ID: $ARTIFACT_ID"
+
+          gh api \
+            "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" \
+            > state.zip
+
+          unzip -o state.zip
+
+          test -s terraform.tfstate || {
+            echo "::error::Users state file is missing"
+            exit 1
+          }
+
+          rm -f state.zip
+
+          echo "Users state restored successfully."
+
       - name: Terraform Format Check
         run: terraform fmt -check -recursive
 
@@ -49,11 +95,23 @@ jobs:
       - name: Terraform Validate
         run: terraform validate
 
+      - name: Verify Users Terraform State
+        run: terraform state list
+
       - name: Terraform Plan
         run: terraform plan -input=false -out=tfplan
 
       - name: Terraform Apply
         run: terraform apply -input=false tfplan
+
+      - name: Save Users Terraform State
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-users-state
+          path: users/terraform.tfstate
+          retention-days: 7
+          if-no-files-found: warn
 
   # ==========================================
   # JOB 2: DEPLOY SNOWFLAKE DATABASE
@@ -78,6 +136,51 @@ jobs:
         with:
           terraform_version: "1.17.3"
 
+      - name: Restore Database Terraform State
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          CURRENT_RUN: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+
+          echo "Searching for previous database state..."
+
+          ARTIFACT_ID=$(
+            gh api --paginate \
+              "repos/$GH_REPO/actions/artifacts?name=terraform-database-state&per_page=100" \
+              --jq '.artifacts[] |
+                select(.expired == false) |
+                [.created_at, .id, .workflow_run.id] |
+                @tsv' |
+            sort -r |
+            awk -v current="$CURRENT_RUN" \
+              '$3 != current {print $2; exit}'
+          )
+
+          if [ -z "$ARTIFACT_ID" ]; then
+            echo "::error::No previous database state artifact found."
+            echo "Bootstrap or import existing state before deploying."
+            exit 1
+          fi
+
+          echo "Restoring artifact ID: $ARTIFACT_ID"
+
+          gh api \
+            "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" \
+            > state.zip
+
+          unzip -o state.zip
+
+          test -s terraform.tfstate || {
+            echo "::error::Database state file is missing"
+            exit 1
+          }
+
+          rm -f state.zip
+
+          echo "Database state restored successfully."
+
       - name: Terraform Format Check
         run: terraform fmt -check -recursive
 
@@ -87,8 +190,20 @@ jobs:
       - name: Terraform Validate
         run: terraform validate
 
+      - name: Verify Database Terraform State
+        run: terraform state list
+
       - name: Terraform Plan
         run: terraform plan -input=false -out=tfplan
 
       - name: Terraform Apply
         run: terraform apply -input=false tfplan
+
+      - name: Save Database Terraform State
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-database-state
+          path: database/terraform.tfstate
+          retention-days: 7
+          if-no-files-found: warn
