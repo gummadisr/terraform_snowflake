@@ -22,10 +22,10 @@ resource "snowflake_user" "test_user_3" {
   disabled = false
 }
 
-resource "snowflake_user" "test_user_4" {
-  name         = "TEST_USER_4"
-  login_name   = "TEST_USER_4"
-  display_name = "Test User 4
+resource "snowflake_user" "test_user_5" {
+  name         = "TEST_USER_5"
+  login_name   = "TEST_USER_5"
+  display_name = "Test User 5"
 
   password             = "YourInitialPassword123!"
   must_change_password = true
